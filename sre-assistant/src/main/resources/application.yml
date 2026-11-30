@@ -42,6 +42,7 @@ spring:
 # ── Models 3 to 5: DaisyRose, Qwen 27b and OmniSRE, each on its own llama.cpp llama-server on the LAN ──
 # llama-server speaks the OpenAI chat API. Not under spring.ai: Spring AI's OpenAI starter does one
 # connection and we need three, so LlamaCppConfig builds them from these.
+# A model is off until its base-url is set (http://host:port/v1): no default, there's no host to guess.
 sre:
   llamacpp:
     api-key: ${LLAMACPP_API_KEY:}        # llama-server's --api-key, the same for all the servers
@@ -49,13 +50,13 @@ sre:
     # default is. LlamaCppConfig also sends the same sampling settings to all three.
     enable-thinking: ${LLAMACPP_ENABLE_THINKING:true}
     daisyrose:
-      base-url: ${LLAMACPP_BASE_URL:http://mac-studio.local:8193/v1}
+      base-url: ${LLAMACPP_BASE_URL:}
       model: ${LLAMACPP_MODEL:daisyrose-27b}
     qwen:
-      base-url: ${LLAMACPP_QWEN_BASE_URL:http://mac-studio.local:8190/v1}
+      base-url: ${LLAMACPP_QWEN_BASE_URL:}
       model: ${LLAMACPP_QWEN_MODEL:qwen3.8-27b}
     omnisre:
-      base-url: ${LLAMACPP_OMNISRE_BASE_URL:http://mac-studio.local:8194/v1}
+      base-url: ${LLAMACPP_OMNISRE_BASE_URL:}
       model: ${LLAMACPP_OMNISRE_MODEL:omnisre-27b}
 
 management:

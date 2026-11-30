@@ -20,6 +20,10 @@ import org.springframework.context.annotation.Configuration;
  * exactly one connection (spring.ai.openai.*) and we need three. So only the spring-ai-openai module
  * is on the classpath, not its starter, and the settings live under sre.llamacpp.* instead.
  *
+ * Each model is off until its URL is set (LLAMACPP_BASE_URL, LLAMACPP_QWEN_BASE_URL,
+ * LLAMACPP_OMNISRE_BASE_URL in .env). Its bean exists either way; AssistantService reports a model
+ * without a URL as not set up and never calls it.
+ *
  * Every request carries the same sampling settings and the same thinking switch. Each llama-server has
  * its own defaults for those (ours differ: one thinks by default, two don't), and a request that leaves
  * them out gets the server's. Then a comparison compares the servers' settings as much as the models.

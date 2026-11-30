@@ -159,8 +159,14 @@ public class AssistantService {
         return llamaCppStatus(omnisreBaseUrl, omnisreModel, "LLAMACPP_OMNISRE_BASE_URL", "LLAMACPP_OMNISRE_MODEL");
     }
 
-    /** One llama.cpp server on the LAN: is it up, does it take our key, does it serve this model? */
+    /** One llama.cpp server on the LAN: is it set up, is it up, does it take our key, does it serve this model? */
     private Map<String, Object> llamaCppStatus(String baseUrl, String model, String baseUrlVar, String modelVar) {
+        // Off until its URL is set, and then not probed at all: there is no default host to try, because
+        // a name that doesn't resolve can take 10 to 15 s to fail in a container, whatever the timeouts below
+        if (baseUrl.isBlank()) {
+            return Map.of("model", model, "available", false, "hint",
+                    "Not set up. Set " + baseUrlVar + " in .env to a llama.cpp server (http://host:port/v1), then: make sre");
+        }
         String hint;
         boolean available = false;
         try {
@@ -182,7 +188,10 @@ public class AssistantService {
         return Map.of("model", model, "available", available, "hint", hint);
     }
 
-    /** For the status checks: gives up quickly, so an unreachable server doesn't hang the page. */
+    /**
+     * For the status checks: gives up quickly, so an unreachable server doesn't hang the page.
+     * These timeouts don't cover the name lookup: a host name that doesn't resolve still takes its time.
+     */
     private static RestClient probeClient() {
         SimpleClientHttpRequestFactory rf = new SimpleClientHttpRequestFactory();
         rf.setConnectTimeout(Duration.ofSeconds(2));
