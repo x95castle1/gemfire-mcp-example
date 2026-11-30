@@ -439,9 +439,11 @@ services:
     networks: [gfmcp]
 
   # ── Chunk 9: SRE assistant, our own MCP client (make sre) ────────────────────
-  # http://localhost:18080 : ask a question, pick Claude or Qwen, watch every tool call and JSON-RPC
-  # message live. Claude needs ANTHROPIC_API_KEY in .env; Qwen needs Ollama running on your Mac
-  # (outside Docker), reached through host.docker.internal.
+  # http://localhost:18080 : ask a question, pick Claude, Qwen, DaisyRose or OmniSRE, watch every tool call
+  # and JSON-RPC message live. Claude needs ANTHROPIC_API_KEY in .env; Qwen needs Ollama running on your Mac
+  # (outside Docker), reached through host.docker.internal; DaisyRose, Qwen 27b and OmniSRE each need a
+  # llama.cpp server on the LAN (LLAMACPP_BASE_URL, LLAMACPP_QWEN_BASE_URL, LLAMACPP_OMNISRE_BASE_URL) and
+  # its key (LLAMACPP_API_KEY in .env).
   sre-assistant:
     profiles: [assistant]
     build:
@@ -457,6 +459,14 @@ services:
       CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
       OLLAMA_BASE_URL: http://host.docker.internal:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:14b}
+      LLAMACPP_BASE_URL: ${LLAMACPP_BASE_URL:-http://mac-studio.local:8193/v1}
+      LLAMACPP_API_KEY: ${LLAMACPP_API_KEY:-}
+      LLAMACPP_MODEL: ${LLAMACPP_MODEL:-daisyrose-27b}
+      LLAMACPP_QWEN_BASE_URL: ${LLAMACPP_QWEN_BASE_URL:-http://mac-studio.local:8190/v1}
+      LLAMACPP_QWEN_MODEL: ${LLAMACPP_QWEN_MODEL:-qwen3.8-27b}
+      LLAMACPP_OMNISRE_BASE_URL: ${LLAMACPP_OMNISRE_BASE_URL:-http://mac-studio.local:8194/v1}
+      LLAMACPP_OMNISRE_MODEL: ${LLAMACPP_OMNISRE_MODEL:-omnisre-27b}
+      LLAMACPP_ENABLE_THINKING: ${LLAMACPP_ENABLE_THINKING:-true}
     extra_hosts:
       # Docker Desktop already knows host.docker.internal; this makes it work on Linux too
       - "host.docker.internal:host-gateway"

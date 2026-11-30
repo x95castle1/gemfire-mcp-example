@@ -27,9 +27,13 @@ dependencies {
     // MCP client (official MCP Java SDK underneath): connects to the GemFire MCP server over
     // Streamable HTTP and turns its tools into Spring AI ToolCallbacks
     implementation 'org.springframework.ai:spring-ai-starter-mcp-client'
-    // The two models: Claude (official Anthropic Java SDK underneath) and Qwen via a local Ollama
+    // The models: Claude (official Anthropic Java SDK underneath), Qwen via a local Ollama, and
+    // DaisyRose, Qwen 27b and OmniSRE on llama.cpp servers on the LAN, which speak the OpenAI API
+    // (official OpenAI Java SDK underneath). No starter for those three: it configures one connection,
+    // we need three, so LlamaCppConfig builds them.
     implementation 'org.springframework.ai:spring-ai-starter-model-anthropic'
     implementation 'org.springframework.ai:spring-ai-starter-model-ollama'
+    implementation 'org.springframework.ai:spring-ai-openai'
 
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     // Chunk 10b: people log in through Keycloak (OIDC). Active only with the "security" profile

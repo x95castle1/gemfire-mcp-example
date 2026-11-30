@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
- *   POST /api/ask      {question, model: "claude"|"qwen"} -> a stream of events (text/event-stream)
+ *   POST /api/ask      {question, model: "claude"|"qwen"|"daisyrose"|"qwen-lan"|"omnisre"} -> a stream of events (text/event-stream)
  *   GET  /api/models   which models are usable right now
  *   GET  /api/session  the JSON-RPC sent outside questions (startup: initialize, tools/list)
  *   GET  /api/tools    the MCP tools exactly as the model is given them
