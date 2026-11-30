@@ -83,6 +83,9 @@
     <div class="pick" id="pick">
       <label id="lbl-claude"><input type="radio" name="model" value="claude" checked>Claude<small id="id-claude"></small></label>
       <label id="lbl-qwen"><input type="radio" name="model" value="qwen">Qwen (local Ollama)<small id="id-qwen"></small></label>
+      <label id="lbl-daisyrose"><input type="radio" name="model" value="daisyrose">DaisyRose (LAN llama.cpp)<small id="id-daisyrose"></small></label>
+      <label id="lbl-qwen-lan"><input type="radio" name="model" value="qwen-lan">Qwen 27b (LAN llama.cpp)<small id="id-qwen-lan"></small></label>
+      <label id="lbl-omnisre"><input type="radio" name="model" value="omnisre">OmniSRE (LAN llama.cpp)<small id="id-omnisre"></small></label>
     </div>
     <div class="hint" id="hint"></div>
     <textarea id="q" placeholder="e.g. What happened to the cluster in the last 15 minutes?"></textarea>
@@ -153,9 +156,9 @@ function md(text) {
 
 async function loadModels() {
   models = await (await fetch("/api/models")).json();
-  $("models").innerHTML = ["claude", "qwen"].map(k =>
+  $("models").innerHTML = ["claude", "qwen", "daisyrose", "qwen-lan", "omnisre"].map(k =>
     `<span class="chip ${models[k].available ? "on" : "off"}" title="${esc(models[k].hint)}">${k} · ${esc(models[k].model)}</span>`).join("");
-  for (const k of ["claude", "qwen"]) {
+  for (const k of ["claude", "qwen", "daisyrose", "qwen-lan", "omnisre"]) {
     $("id-" + k).textContent = models[k].model;
     $("lbl-" + k).classList.toggle("disabled", !models[k].available);
   }
