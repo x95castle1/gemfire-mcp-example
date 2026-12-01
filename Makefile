@@ -90,7 +90,7 @@ grafana-ui: ## Start Prometheus + Loki + Alloy + Grafana and open the lab dashbo
 	$(COMPOSE) --profile observability up -d --wait prometheus loki alloy grafana
 	open http://localhost:13000/d/gfmcp-lab
 
-sre: ## Start the SRE assistant, our own MCP client (Claude or Qwen), and open it (:18080)
+sre: ## Start the SRE assistant, our own MCP client (any model: add them in its page), and open it (:18080)
 	$(COMPOSE) --profile mcp --profile assistant up -d --build --wait sre-assistant
 	open http://localhost:18080
 

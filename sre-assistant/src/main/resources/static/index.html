@@ -67,12 +67,38 @@
   .who { margin-left: auto; font-size: 13px; color: var(--muted); }
   .who b { color: inherit; } .who a { color: inherit; margin-left: 8px; }
   .tag.auth { color: var(--tool); }
+  /* Chunk 12: model picker, Models panel, compare */
+  .pick { flex-wrap: wrap; }
+  .pick label { flex: 1 1 150px; }
+  .pick .prov { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .bar { display: flex; gap: 12px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 8px; flex-wrap: wrap; }
+  details.panel { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 0 0 10px; font-size: 13px; }
+  details.panel > summary { cursor: pointer; color: var(--muted); }
+  .mtable { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  .mtable td, .mtable th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+  .mtable th { color: var(--muted); font-weight: 500; }
+  .mtable .ok { color: var(--ok); } .mtable .bad { color: var(--bad); }
+  .mtable td.res { font-family: var(--mono); font-size: 12px; max-width: 260px; overflow-wrap: anywhere; }
+  .form { display: grid; grid-template-columns: 130px 1fr; gap: 6px 10px; align-items: center; margin-top: 8px; }
+  .form label { color: var(--muted); }
+  .form input, .form select, .form textarea { font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); width: 100%; min-height: 0; }
+  .form .inline { display: flex; gap: 6px; align-items: center; }
+  .form .inline > input, .form .inline > select { flex: 1; }
+  .form .note { grid-column: 2; font-size: 12px; color: var(--muted); margin-top: -4px; }
+  .form .err { grid-column: 1 / -1; color: var(--bad); }
+  .form h4 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .cmp { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  .cmp td, .cmp th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+  .cmp td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .ev.run { border-color: var(--accent); font-weight: 600; margin-top: 8px; }
+  .form [hidden] { display: none !important; }
+  .hint { white-space: pre-line; }
 </style>
 </head>
 <body>
 <header>
   <h1>GemFire SRE assistant</h1>
-  <span class="sub">our own MCP client · tools from the GemFire MCP server · chunks 9–10</span>
+  <span class="sub">our own MCP client · tools from the GemFire MCP server · chunks 9–12</span>
   <div class="models" id="models"></div>
   <div class="who" id="who"></div>
 </header>
@@ -80,13 +106,54 @@
 <main>
   <section>
     <h2>Ask</h2>
-    <div class="pick" id="pick">
-      <label id="lbl-claude"><input type="radio" name="model" value="claude" checked>Claude<small id="id-claude"></small></label>
-      <label id="lbl-qwen"><input type="radio" name="model" value="qwen">Qwen (local Ollama)<small id="id-qwen"></small></label>
-      <label id="lbl-daisyrose"><input type="radio" name="model" value="daisyrose">DaisyRose (LAN llama.cpp)<small id="id-daisyrose"></small></label>
-      <label id="lbl-qwen-lan"><input type="radio" name="model" value="qwen-lan">Qwen 27b (LAN llama.cpp)<small id="id-qwen-lan"></small></label>
-      <label id="lbl-omnisre"><input type="radio" name="model" value="omnisre">OmniSRE (LAN llama.cpp)<small id="id-omnisre"></small></label>
+    <div class="bar">
+      <label><input type="checkbox" id="compare"> Compare: tick several models; they answer the same question one after another</label>
     </div>
+    <div class="pick" id="pick"></div>
+    <details class="panel" id="mpanel">
+      <summary>Models: add, edit, test (chunk 12) …</summary>
+      <table class="mtable" id="mtable"></table>
+      <div class="row"><button class="ghost" id="madd">+ Add a model</button><button class="ghost" id="mdetect" title="Adds each model Ollama has pulled that isn't in the list yet. Nothing is removed.">Detect local models</button><span class="empty" id="mdetect-note">Saved in data/sre-assistant/models.json, which you can also edit by hand.</span></div>
+      <form class="form" id="mform" hidden autocomplete="off">
+        <h4 id="mform-title">New model</h4>
+        <label for="f-provider">Provider</label>
+        <select id="f-provider">
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="ollama">Ollama</option>
+          <option value="openai">OpenAI-compatible (OpenAI, llama.cpp, LM Studio, vLLM, OpenRouter…)</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="bedrock">Amazon Bedrock</option>
+        </select>
+        <label for="f-id">Id</label><input id="f-id" placeholder="e.g. sonnet, llama-local, gemini-pro">
+        <div class="note">Short and unique: it's what the trace, the sre.tool log and Grafana call this model.</div>
+        <label for="f-label">Label</label><input id="f-label" placeholder="shown on the button">
+        <label for="f-baseUrl" data-p="anthropic ollama openai">Base URL</label>
+        <input id="f-baseUrl" data-p="anthropic ollama openai">
+        <label for="f-region" data-p="bedrock">Region</label><input id="f-region" data-p="bedrock" placeholder="us-east-1">
+        <label for="f-keymode" id="l-key">API key</label>
+        <div class="inline"><select id="f-keymode" style="flex:0 0 150px"><option value="env">env var in .env</option><option value="value">paste the key</option><option value="none">none</option></select><input id="f-key"></div>
+        <label for="f-secmode" data-p="bedrock">Secret key</label>
+        <div class="inline" data-p="bedrock"><select id="f-secmode" style="flex:0 0 150px"><option value="env">env var in .env</option><option value="value">paste the key</option><option value="none">none</option></select><input id="f-sec"></div>
+        <label for="f-model">Model id</label>
+        <div class="inline"><input id="f-model" list="f-models"><datalist id="f-models"></datalist><button type="button" class="ghost" id="f-discover" data-p="anthropic ollama openai gemini">Discover</button></div>
+        <div class="note" id="f-discover-note"></div>
+        <h4>Options (empty = the provider's default)</h4>
+        <label for="f-temperature">Temperature</label><input id="f-temperature" type="number" step="0.05">
+        <label for="f-topP">Top-p</label><input id="f-topP" type="number" step="0.05">
+        <label for="f-maxTokens">Max output tokens</label><input id="f-maxTokens" type="number">
+        <label for="f-timeoutMinutes" data-p="anthropic openai bedrock">Timeout (min)</label><input id="f-timeoutMinutes" type="number" data-p="anthropic openai bedrock">
+        <label for="f-thinking" data-p="anthropic ollama gemini">Thinking</label>
+        <select id="f-thinking" data-p="anthropic ollama gemini"></select>
+        <label for="f-effort" data-p="anthropic openai">Effort</label>
+        <select id="f-effort" data-p="anthropic openai"></select>
+        <label for="f-numCtx" data-p="ollama">Context (num_ctx)</label><input id="f-numCtx" type="number" data-p="ollama">
+        <label for="f-extraBody" data-p="openai">Extra body (JSON)</label>
+        <textarea id="f-extraBody" data-p="openai" rows="3" placeholder='llama.cpp, e.g. {"top_k": 20, "min_p": 0, "chat_template_kwargs": {"enable_thinking": true}}'></textarea>
+        <label for="f-notes">Notes</label><input id="f-notes">
+        <div class="err" id="f-err"></div>
+        <div class="row" style="grid-column: 1 / -1"><button type="submit" id="f-save">Save</button><button type="button" class="ghost" id="f-cancel">Cancel</button></div>
+      </form>
+    </details>
     <div class="hint" id="hint"></div>
     <textarea id="q" placeholder="e.g. What happened to the cluster in the last 15 minutes?"></textarea>
     <div class="row">
@@ -119,7 +186,8 @@ const SAMPLES = [
   "Has anything unusual happened to heap in the last 15 minutes?",
   "Which members are in the cluster, and are all regions fully redundant?",
 ];
-let models = {};
+let models = [];          // GET /api/models: [{id, label, provider, model, ..., available, hint}]
+let picked = new Set();   // the ticked model ids (one, or several in compare mode)
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function pretty(s) { try { return JSON.stringify(JSON.parse(s), null, 2); } catch { return String(s); } }
@@ -154,19 +222,36 @@ function md(text) {
   }).join("");
 }
 
+// ── The model picker (chunk 12: built from /api/models, so a model added in the panel shows up at once) ──
 async function loadModels() {
   models = await (await fetch("/api/models")).json();
-  $("models").innerHTML = ["claude", "qwen", "daisyrose", "qwen-lan", "omnisre"].map(k =>
-    `<span class="chip ${models[k].available ? "on" : "off"}" title="${esc(models[k].hint)}">${k} · ${esc(models[k].model)}</span>`).join("");
-  for (const k of ["claude", "qwen", "daisyrose", "qwen-lan", "omnisre"]) {
-    $("id-" + k).textContent = models[k].model;
-    $("lbl-" + k).classList.toggle("disabled", !models[k].available);
-  }
+  const ids = models.map(m => m.id);
+  picked = new Set([...picked].filter(id => ids.includes(id)));
+  if (!picked.size && models.length) picked.add((models.find(m => m.available) || models[0]).id);
+  $("models").innerHTML = models.map(m =>
+    `<span class="chip ${m.available ? "on" : "off"}" title="${esc(m.hint)}">${esc(m.id)} · ${esc(m.model)}</span>`).join("");
+  renderPick();
+  renderTable();
+}
+function renderPick() {
+  const multi = $("compare").checked;
+  if (!multi && picked.size > 1) picked = new Set([[...picked][0]]);
+  $("pick").innerHTML = models.length ? models.map(m => `<label class="${m.available ? "" : "disabled"}" title="${esc(m.hint)}">` +
+    `<input type="${multi ? "checkbox" : "radio"}" name="model" value="${esc(m.id)}" ${picked.has(m.id) ? "checked" : ""}>` +
+    `${esc(m.label || m.id)}<small>${esc(m.model)} <span class="prov">${esc(m.provider)}</span></small></label>`).join("")
+    : '<span class="empty">No models yet: add one under Models.</span>';
+  $("pick").querySelectorAll("input").forEach(i => i.addEventListener("change", () => {
+    if (multi) { i.checked ? picked.add(i.value) : picked.delete(i.value); } else { picked = new Set([i.value]); }
+    showHint();
+  }));
   showHint();
 }
-function selected() { return document.querySelector("input[name=model]:checked").value; }
-function showHint() { const m = models[selected()]; $("hint").textContent = m && !m.available ? m.hint : ""; }
-document.querySelectorAll("input[name=model]").forEach(r => r.addEventListener("change", showHint));
+function selectedIds() { return models.map(m => m.id).filter(id => picked.has(id)); }
+function showHint() {
+  $("hint").textContent = selectedIds().map(id => models.find(m => m.id === id)).filter(m => m && !m.available)
+    .map(m => `${m.label || m.id}: ${m.hint}`).join("\n");
+}
+$("compare").addEventListener("change", renderPick);
 
 async function loadSession() {
   const log = await (await fetch("/api/session")).json();
@@ -187,9 +272,9 @@ function addEvent(ev) {
     case "tool_call": html = `<details open><summary>${t}<span class="tag tool">tool_call #${ev.seq}</span> <b>${esc(ev.tool)}</b></summary><pre>${esc(pretty(ev.arguments))}</pre></details>`; break;
     case "jsonrpc_out": html = `<details><summary>${t}<span class="tag rpc">JSON-RPC → ${esc(ev.httpMethod)} /mcp</span> ${esc(rpcMethod(ev.body))}</summary><pre>${esc(pretty(ev.body) || "(no body)")}</pre></details>`; break;
     case "tool_result": html = `<details><summary>${t}<span class="tag res">result #${ev.seq}</span> ${esc(ev.tool)} · ${ev.toolMs} ms · ${ev.chars.toLocaleString()} chars ${ev.ok ? "" : "· <b>failed</b>"}</summary><pre>${esc(pretty(ev.result))}</pre></details>`; break;
-    case "answer": html = `${t}<b>Answer</b> (${ev.text.length.toLocaleString()} chars)`; $("answer").innerHTML = md(ev.text) || '<span class="empty">(empty answer)</span>'; break;
-    case "usage": html = `${t}<b>Done</b>`; stats(ev); break;
-    case "error": html = `${t}<span class="error">${esc(ev.message)}</span>`; $("answer").innerHTML = `<div class="error">${esc(ev.message)}</div>`; break;
+    case "answer": html = `${t}<b>Answer</b> (${ev.text.length.toLocaleString()} chars)`; if (!comparing) $("answer").innerHTML = md(ev.text) || '<span class="empty">(empty answer)</span>'; break;
+    case "usage": html = `${t}<b>Done</b>`; if (!comparing) stats(ev); break;
+    case "error": html = `${t}<span class="error">${esc(ev.message)}</span>`; if (!comparing) $("answer").innerHTML = `<div class="error">${esc(ev.message)}</div>`; break;
     default: return;
   }
   const div = document.createElement("div");
@@ -201,8 +286,8 @@ function addEvent(ev) {
 }
 function rpcMethod(body) { try { const j = JSON.parse(body); return j.method + (j.params && j.params.name ? " · " + j.params.name : ""); } catch { return ""; } }
 
-let started = 0, timer = null, calls = 0;
-function liveStats(ev) { if (ev) calls = ev.seq; $("stats").innerHTML = `<span>elapsed <b>${((Date.now() - started) / 1000).toFixed(0)}s</b></span><span>tool calls <b>${calls}</b></span>`; }
+let started = 0, timer = null, calls = 0, comparing = false, progress = "";
+function liveStats(ev) { if (ev) calls = ev.seq; $("stats").innerHTML = (progress ? `<span>${esc(progress)}</span>` : "") + `<span>elapsed <b>${((Date.now() - started) / 1000).toFixed(0)}s</b></span><span>tool calls <b>${calls}</b></span>`; }
 function stats(u) {
   clearInterval(timer);
   const f = (n) => n == null ? "?" : Number(n).toLocaleString();
@@ -210,15 +295,13 @@ function stats(u) {
     `<span>tokens in <b>${f(u.promptTokens)}</b></span><span>out <b>${f(u.completionTokens)}</b></span><span>model <b>${esc(u.modelId || u.model)}</b></span>`;
 }
 
-async function ask() {
-  const question = $("q").value.trim();
-  if (!question) return;
-  $("ask").disabled = true;
-  $("answer").innerHTML = '<span class="empty">Investigating… (this can take a minute or two)</span>';
-  document.querySelectorAll(".trace .ev:not(#session):not(#toolsdef)").forEach(e => e.remove());
-  started = Date.now(); calls = 0; liveStats(); clearInterval(timer); timer = setInterval(() => liveStats(), 1000);
+// One question to one model: POST /api/ask and follow its event stream. Resolves with what the comparison needs.
+async function runOne(question, modelId) {
+  const run = { model: modelId, answer: "", error: "", toolCalls: 0 };
+  const t0 = Date.now();
+  started = t0; calls = 0; liveStats(); clearInterval(timer); timer = setInterval(() => liveStats(), 1000);
   try {
-    const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json", ...csrfHeader() }, body: JSON.stringify({ question, model: selected() }) });
+    const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json", ...csrfHeader() }, body: JSON.stringify({ question, model: modelId }) });
     const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
     for (;;) {
       const { value, done } = await reader.read();
@@ -228,15 +311,88 @@ async function ask() {
       while ((i = buf.indexOf("\n\n")) >= 0) {
         const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
         const data = chunk.split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5)).join("\n");
-        if (data) addEvent(JSON.parse(data));
+        if (!data) continue;
+        const ev = JSON.parse(data);
+        if (ev.type === "answer") run.answer = ev.text;
+        if (ev.type === "error") run.error = ev.message;
+        if (ev.type === "usage") Object.assign(run, { modelId: ev.modelId, toolCalls: ev.toolCalls, promptTokens: ev.promptTokens, completionTokens: ev.completionTokens, finishReason: ev.finishReason });
+        addEvent(ev);
       }
     }
   } catch (e) {
-    addEvent({ type: "error", ms: Date.now() - started, message: String(e) });
+    run.error = String(e);
+    addEvent({ type: "error", ms: Date.now() - t0, message: String(e) });
   } finally {
-    clearInterval(timer); $("ask").disabled = false; loadSession();
+    clearInterval(timer);
+  }
+  run.ms = Date.now() - t0;
+  return run;
+}
+
+let lastCompare = null;
+async function ask() {
+  const question = $("q").value.trim();
+  const ids = selectedIds();
+  if (!question || !ids.length) return;
+  $("ask").disabled = true;
+  comparing = ids.length > 1; progress = "";
+  document.querySelectorAll(".trace .ev:not(#session):not(#toolsdef)").forEach(e => e.remove());
+  try {
+    if (ids.length === 1) {
+      $("answer").innerHTML = '<span class="empty">Investigating… (this can take a minute or two)</span>';
+      await runOne(question, ids[0]);
+      return;
+    }
+    // Compare: the same question to each ticked model, one after another (one investigation at a time,
+    // and local models sharing a GPU would slow each other down and skew the timings)
+    const runs = [];
+    lastCompare = { question, runs, at: new Date().toISOString() };
+    for (let n = 0; n < ids.length; n++) {
+      const m = models.find(x => x.id === ids[n]) || { id: ids[n] };
+      const sep = document.createElement("div"); sep.className = "ev run";
+      sep.textContent = `▶ ${n + 1} of ${ids.length}: ${m.label || m.id} (${m.model || ""})`;
+      $("trace").appendChild(sep);
+      progress = `${n + 1} of ${ids.length}: ${m.label || m.id}`;
+      renderCompare(runs, `asking ${m.label || m.id}…`);
+      runs.push(await runOne(question, ids[n]));
+    }
+    progress = "";
+    renderCompare(runs, "");
+    $("stats").innerHTML = `<span>${runs.length} models compared · total <b>${(runs.reduce((a, r) => a + r.ms, 0) / 1000).toFixed(0)}s</b></span>`;
+  } finally {
+    comparing = false; progress = "";
+    $("ask").disabled = false; loadSession();
   }
 }
+
+function renderCompare(runs, progress) {
+  const f = (n) => n == null ? "?" : Number(n).toLocaleString();
+  const label = (id) => { const m = models.find(x => x.id === id); return m ? (m.label || m.id) : id; };
+  $("answer").innerHTML = (runs.length ? `<table class="cmp"><tr><th>Model</th><th>Time</th><th>Tool calls</th><th>Tokens in</th><th>Out</th><th>Finish</th></tr>` +
+    runs.map(r => `<tr><td><b>${esc(label(r.model))}</b><br><span class="t">${esc(r.modelId || "")}</span></td><td class="n">${(r.ms / 1000).toFixed(1)}s</td>` +
+      `<td class="n">${f(r.toolCalls)}</td><td class="n">${f(r.promptTokens)}</td><td class="n">${f(r.completionTokens)}</td><td>${esc(r.error ? "error" : (r.finishReason || ""))}</td></tr>`).join("") +
+    `</table>` : "") +
+    (!progress && runs.length ? `<div class="row"><button class="ghost" id="cmp-md">Copy as Markdown</button><span class="empty" id="cmp-copied"></span></div>` : "") +
+    runs.map(r => `<details ${runs.length === 1 ? "open" : ""}><summary><b>${esc(label(r.model))}</b>: ${r.error ? '<span class="error">error</span>' : "the answer"}</summary>` +
+      (r.error ? `<div class="error">${esc(r.error)}</div>` : md(r.answer)) + `</details>`).join("") +
+    (progress ? `<p class="empty">${esc(progress)}</p>` : "");
+  if ($("cmp-md")) $("cmp-md").onclick = async () => {
+    await navigator.clipboard.writeText(compareMarkdown());
+    $("cmp-copied").textContent = "copied";
+  };
+}
+
+// The comparison as Markdown, ready for a docs/ page: the table, then each answer
+function compareMarkdown() {
+  const c = lastCompare;
+  const f = (n) => n == null ? "?" : Number(n).toLocaleString();
+  const label = (id) => { const m = models.find(x => x.id === id); return m ? `${m.label || m.id} (${m.provider} · ${m.model})` : id; };
+  let out = `**Question** (${c.at}): ${c.question}\n\n| Model | Time | Tool calls | Tokens in | Tokens out | Finish |\n|---|---|---|---|---|---|\n`;
+  out += c.runs.map(r => `| ${label(r.model)} | ${(r.ms / 1000).toFixed(1)} s | ${f(r.toolCalls)} | ${f(r.promptTokens)} | ${f(r.completionTokens)} | ${r.error ? "error" : (r.finishReason || "")} |`).join("\n");
+  out += "\n\n" + c.runs.map(r => `### ${label(r.model)}\n\n${r.error ? "Error: " + r.error : r.answer}`).join("\n\n") + "\n";
+  return out;
+}
+
 $("ask").onclick = ask;
 $("q").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(); });
 // Chunk 10b: with security on, Spring Security wants its CSRF token back on every POST. It's in the
@@ -255,6 +411,153 @@ async function loadTools() {
   $("tools-body").innerHTML = defs.map(d => `<details><summary><b>${esc(d.name)}</b> <span class="t">${esc((d.description || "").split("\n")[0].slice(0, 120))}</span></summary><pre>${esc(d.description)}\n\ninput schema:\n${esc(pretty(d.inputSchema))}</pre></details>`).join("");
   loadSession();
 }
+
+// ── The Models panel (chunk 12): list, test, add, edit, delete. Everything goes through /api/models. ──
+const THINKING = { anthropic: ["", "adaptive", "off"], ollama: ["", "on", "off", "low", "medium", "high"], gemini: ["", "minimal", "low", "medium", "high"] };
+const EFFORT = { anthropic: ["", "low", "medium", "high", "xhigh", "max"], openai: ["", "minimal", "low", "medium", "high"] };
+const KEY_ENV = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", gemini: "GEMINI_API_KEY", bedrock: "AWS_ACCESS_KEY_ID", ollama: "" };
+const BASE_HINT = {
+  anthropic: "empty = https://api.anthropic.com",
+  ollama: "empty = http://host.docker.internal:11434 (Ollama on your Mac)",
+  openai: "empty = https://api.openai.com/v1 · llama.cpp/LM Studio/vLLM: http://host:port/v1 · OpenRouter: https://openrouter.ai/api/v1",
+};
+const tests = {};       // id -> the last Test result, shown in the table
+let editing = null;     // the id being edited, or null for a new model
+
+function keyText(k) { return !k ? "none" : k.env ? `env ${k.env} ${k.set ? "✓" : "(not set)"}` : `pasted ${k.value}`; }
+function renderTable() {
+  $("mtable").innerHTML = `<tr><th>Model</th><th>Provider · id</th><th>Key</th><th>Status</th><th></th></tr>` + models.map(m => {
+    const t = tests[m.id];
+    const res = !t ? "" : t.running ? "testing…" : t.ok ? `<span class="ok">✓ ${esc(String(t.reply).trim().slice(0, 40))}</span> · ${t.ms} ms` : `<span class="bad">✗ ${esc(t.error)}</span>`;
+    return `<tr><td><b>${esc(m.label || m.id)}</b><br><span class="t">${esc(m.id)}</span></td>` +
+      `<td>${esc(m.provider)}<br><span class="t">${esc(m.model)}</span>${m.baseUrl ? `<br><span class="t">${esc(m.baseUrl)}</span>` : ""}${m.region ? `<br><span class="t">${esc(m.region)}</span>` : ""}</td>` +
+      `<td><span class="t">${esc(keyText(m.key))}</span></td>` +
+      `<td class="res">${m.available ? '<span class="ok">● ready</span>' : `<span class="bad">●</span> ${esc(m.hint)}`}${res ? "<br>" + res : ""}</td>` +
+      `<td style="white-space:nowrap"><button class="ghost" data-test="${esc(m.id)}">Test</button><button class="ghost" data-edit="${esc(m.id)}">Edit</button><button class="ghost" data-del="${esc(m.id)}">Delete</button></td></tr>`;
+  }).join("");
+  $("mtable").querySelectorAll("[data-test]").forEach(b => b.onclick = () => testModel(b.dataset.test));
+  $("mtable").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openForm(models.find(m => m.id === b.dataset.edit)));
+  $("mtable").querySelectorAll("[data-del]").forEach(b => b.onclick = () => deleteModel(b.dataset.del));
+}
+
+async function testModel(id) {
+  tests[id] = { running: true }; renderTable();
+  const r = await fetch(`/api/models/${encodeURIComponent(id)}/test`, { method: "POST", headers: csrfHeader() });
+  tests[id] = r.ok ? await r.json() : { ok: false, error: (await r.json().catch(() => ({}))).error || r.statusText };
+  renderTable();
+}
+
+async function deleteModel(id) {
+  if (!confirm(`Delete the model "${id}"? (Only from this app's list: nothing at the provider changes.)`)) return;
+  const r = await fetch(`/api/models/${encodeURIComponent(id)}`, { method: "DELETE", headers: csrfHeader() });
+  if (!r.ok) { alert((await r.json().catch(() => ({}))).error || r.statusText); return; }
+  delete tests[id]; picked.delete(id); loadModels();
+}
+
+function options(sel, list, value) {
+  sel.innerHTML = list.map(v => `<option value="${v}">${v || "default"}</option>`).join("");
+  sel.value = list.includes(value || "") ? (value || "") : "";
+}
+function setSecret(modeEl, inputEl, k, envDefault) {
+  modeEl.value = !k ? (envDefault ? "env" : "none") : k.env ? "env" : "value";
+  inputEl.value = !k ? (envDefault || "") : (k.env || k.value || "");
+}
+function getSecret(modeEl, inputEl) {
+  const v = inputEl.value.trim();
+  if (modeEl.value === "none" || !v) return null;
+  return modeEl.value === "env" ? { env: v } : { value: v };
+}
+function syncProvider(spec) {
+  const p = $("f-provider").value;
+  document.querySelectorAll("#mform [data-p]").forEach(el => el.hidden = !el.dataset.p.split(" ").includes(p));
+  $("f-baseUrl").placeholder = BASE_HINT[p] || "";
+  $("l-key").textContent = p === "bedrock" ? "Access key id" : "API key";
+  const o = (spec && spec.options) || {};
+  options($("f-thinking"), THINKING[p] || [""], o.thinking);
+  options($("f-effort"), EFFORT[p] || [""], o.effort);
+  if (!spec) { setSecret($("f-keymode"), $("f-key"), null, KEY_ENV[p]); setSecret($("f-secmode"), $("f-sec"), null, p === "bedrock" ? "AWS_SECRET_ACCESS_KEY" : ""); }
+  keyPlaceholders();
+}
+function keyPlaceholders() {
+  const p = $("f-provider").value;
+  const ph = (mode, example) => mode === "env" ? "the variable's name in .env, e.g. " + example : mode === "value" ? "the key itself (stored in data/, shown masked)" : "";
+  $("f-key").placeholder = ph($("f-keymode").value, KEY_ENV[p] || "MY_API_KEY");
+  $("f-sec").placeholder = ph($("f-secmode").value, "AWS_SECRET_ACCESS_KEY");
+  $("f-key").disabled = $("f-keymode").value === "none";
+  $("f-sec").disabled = $("f-secmode").value === "none";
+}
+
+function openForm(spec) {
+  editing = spec ? spec.id : null;
+  $("mform").hidden = false; $("f-err").textContent = ""; $("f-discover-note").textContent = ""; $("f-models").innerHTML = "";
+  $("mform-title").textContent = spec ? `Edit ${spec.id}` : "New model";
+  $("f-provider").value = spec ? spec.provider : "ollama";
+  for (const f of ["id", "label", "baseUrl", "region", "model", "notes"]) $("f-" + f).value = spec ? (spec[f] || "") : "";
+  const o = (spec && spec.options) || {};
+  for (const f of ["temperature", "topP", "maxTokens", "timeoutMinutes", "numCtx"]) $("f-" + f).value = o[f] ?? "";
+  $("f-extraBody").value = o.extraBody ? JSON.stringify(o.extraBody) : "";
+  syncProvider(spec);
+  if (spec) { setSecret($("f-keymode"), $("f-key"), spec.key, ""); setSecret($("f-secmode"), $("f-sec"), spec.secretKey, ""); keyPlaceholders(); }
+  $("mform").scrollIntoView({ block: "nearest" });
+}
+
+function formSpec() {
+  const num = (id) => $(id).value === "" ? null : Number($(id).value);
+  let extraBody = null;
+  if ($("f-extraBody").value.trim() && $("f-provider").value === "openai") {
+    try { extraBody = JSON.parse($("f-extraBody").value); } catch (e) { throw new Error("Extra body isn't valid JSON: " + e.message); }
+  }
+  const p = $("f-provider").value;
+  const show = (id) => !$(id).hidden;
+  return {
+    id: $("f-id").value.trim(), label: $("f-label").value.trim() || null, provider: p, model: $("f-model").value.trim(),
+    baseUrl: show("f-baseUrl") ? $("f-baseUrl").value.trim() || null : null,
+    region: p === "bedrock" ? $("f-region").value.trim() || null : null,
+    key: getSecret($("f-keymode"), $("f-key")),
+    secretKey: p === "bedrock" ? getSecret($("f-secmode"), $("f-sec")) : null,
+    options: {
+      temperature: num("f-temperature"), topP: num("f-topP"), maxTokens: num("f-maxTokens"),
+      timeoutMinutes: show("f-timeoutMinutes") ? num("f-timeoutMinutes") : null,
+      thinking: show("f-thinking") ? $("f-thinking").value || null : null,
+      effort: show("f-effort") ? $("f-effort").value || null : null,
+      numCtx: show("f-numCtx") ? num("f-numCtx") : null,
+      extraBody,
+    },
+    notes: $("f-notes").value.trim() || null,
+  };
+}
+
+$("mform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  let spec;
+  try { spec = formSpec(); } catch (err) { $("f-err").textContent = err.message; return; }
+  const url = editing ? `/api/models/${encodeURIComponent(editing)}` : "/api/models";
+  const r = await fetch(url, { method: editing ? "PUT" : "POST", headers: { "Content-Type": "application/json", ...csrfHeader() }, body: JSON.stringify(spec) });
+  if (!r.ok) { $("f-err").textContent = (await r.json().catch(() => ({}))).error || r.statusText; return; }
+  $("mform").hidden = true;
+  await loadModels();
+  testModel(spec.id);   // say straight away whether it works
+});
+$("f-cancel").onclick = () => { $("mform").hidden = true; };
+$("madd").onclick = () => openForm(null);
+$("mdetect").onclick = async () => {
+  $("mdetect-note").textContent = "asking Ollama…";
+  const r = await fetch("/api/models/detect", { method: "POST", headers: csrfHeader() });
+  const d = r.ok ? await r.json() : { added: [], skipped: [], errors: [(await r.json().catch(() => ({}))).error || r.statusText] };
+  $("mdetect-note").textContent = (d.added.length ? `Added ${d.added.join(", ")}.` : "Nothing new: every pulled model is already in the list.") +
+    (d.skipped.length ? ` Skipped ${d.skipped.join(", ")}.` : "") + (d.errors.length ? " " + d.errors.join("; ") : "");
+  loadModels();
+};
+$("f-provider").addEventListener("change", () => syncProvider(null));
+$("f-keymode").addEventListener("change", keyPlaceholders);
+$("f-secmode").addEventListener("change", keyPlaceholders);
+$("f-discover").onclick = async () => {
+  $("f-discover-note").textContent = "asking the provider…";
+  const body = { provider: $("f-provider").value, baseUrl: $("f-baseUrl").value.trim() || null, key: getSecret($("f-keymode"), $("f-key")), id: editing };
+  const r = await (await fetch("/api/models/discover", { method: "POST", headers: { "Content-Type": "application/json", ...csrfHeader() }, body: JSON.stringify(body) })).json();
+  $("f-models").innerHTML = (r.models || []).map(id => `<option value="${esc(id)}">`).join("");
+  $("f-discover-note").textContent = r.error ? r.error : `${r.models.length} model(s): click the Model id box to pick one`;
+};
 loadModels(); loadTools(); setInterval(loadModels, 30000);
 </script>
 </body>

@@ -23,41 +23,19 @@ spring:
               endpoint: /mcp
         # Basic auth: no property for headers, see McpClientConfig (a request customizer)
 
-    # ── Model 1: Claude (official Anthropic Java SDK underneath) ─────────────────
-    anthropic:
-      api-key: ${ANTHROPIC_API_KEY:}
-      chat:
-        model: ${CLAUDE_MODEL:claude-opus-5-5}
-        max-tokens: 16000
+    # ── The models (chunk 12) ───────────────────────────────────────────────────
+    # None here any more: they're data, in data/sre-assistant/models.json (see ModelRegistry), added and
+    # changed in the page. The Anthropic and Ollama starters would each make one fixed model; "none"
+    # switches those off and keeps the rest of what the starters bring (the tool loop, the token metrics).
+    model:
+      chat: none
+      embedding: none
 
-    # ── Model 2: Qwen on a local Ollama (on your Mac, outside Docker) ────────────
-    ollama:
-      base-url: ${OLLAMA_BASE_URL:http://host.docker.internal:11434}
-      init:
-        pull-model-strategy: never       # we never download 9 GB behind your back: `ollama pull` it yourself
-      chat:
-        model: ${OLLAMA_MODEL:qwen3:14b}
-
-
-# ── Models 3 to 5: DaisyRose, Qwen 27b and OmniSRE, each on its own llama.cpp llama-server on the LAN ──
-# llama-server speaks the OpenAI chat API. Not under spring.ai: Spring AI's OpenAI starter does one
-# connection and we need three, so LlamaCppConfig builds them from these.
-# A model is off until its base-url is set (http://host:port/v1): no default, there's no host to guess.
+# ── Chunk 12: where the models live, and where {"env": "NAME"} keys are looked up ────────────────────
+# First start without the file: it's seeded from CLAUDE_MODEL, OLLAMA_*, LLAMACPP_* (.env), as before.
 sre:
-  llamacpp:
-    api-key: ${LLAMACPP_API_KEY:}        # llama-server's --api-key, the same for all the servers
-    # Sent with every request, so the three models think (or don't) alike whatever each server's
-    # default is. LlamaCppConfig also sends the same sampling settings to all three.
-    enable-thinking: ${LLAMACPP_ENABLE_THINKING:true}
-    daisyrose:
-      base-url: ${LLAMACPP_BASE_URL:}
-      model: ${LLAMACPP_MODEL:daisyrose-27b}
-    qwen:
-      base-url: ${LLAMACPP_QWEN_BASE_URL:}
-      model: ${LLAMACPP_QWEN_MODEL:qwen3.8-27b}
-    omnisre:
-      base-url: ${LLAMACPP_OMNISRE_BASE_URL:}
-      model: ${LLAMACPP_OMNISRE_MODEL:omnisre-27b}
+  models-file: ${SRE_MODELS_FILE:/data/models.json}   # ./data/sre-assistant/models.json on your Mac
+  env-file: ${SRE_ENV_FILE:/lab-env/.env}             # .env, mounted read-only: a key added there works at once
 
 management:
   endpoints:

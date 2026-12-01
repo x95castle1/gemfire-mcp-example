@@ -439,11 +439,11 @@ services:
     networks: [gfmcp]
 
   # ── Chunk 9: SRE assistant, our own MCP client (make sre) ────────────────────
-  # http://localhost:18080 : ask a question, pick Claude, Qwen, DaisyRose or OmniSRE, watch every tool call
-  # and JSON-RPC message live. Claude needs ANTHROPIC_API_KEY in .env; Qwen needs Ollama running on your Mac
-  # (outside Docker), reached through host.docker.internal; DaisyRose, Qwen 27b and OmniSRE each need a
-  # llama.cpp server on the LAN and are off until its URL is in .env (LLAMACPP_BASE_URL,
-  # LLAMACPP_QWEN_BASE_URL, LLAMACPP_OMNISRE_BASE_URL), with its key (LLAMACPP_API_KEY).
+  # http://localhost:18080 : ask a question, pick a model, watch every tool call and JSON-RPC message live.
+  # Chunk 12: the models are data, added and changed in the page (Models panel) and saved in
+  # ./data/sre-assistant/models.json. Five kinds: Anthropic, Ollama (on your Mac, outside Docker, reached
+  # through host.docker.internal), anything OpenAI-compatible (llama.cpp, LM Studio, vLLM, OpenRouter...),
+  # Gemini and Bedrock. A model's key is pasted in the page, or names a variable in .env.
   sre-assistant:
     profiles: [assistant]
     build:
@@ -455,7 +455,10 @@ services:
       GF_MCP_URL: http://mcp-server:8085
       GF_MCP_AUTH_BASIC_USERNAME: ${GF_MCP_AUTH_BASIC_USERNAME:-admin}
       GF_MCP_AUTH_BASIC_PASSWORD: ${GF_MCP_AUTH_BASIC_PASSWORD:-admin}
+      # Keys that live in your shell rather than .env (.env itself is mounted below)
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Seed only: read once, when data/sre-assistant/models.json doesn't exist yet (the models you had
+      # before chunk 12). After that, change models in the page.
       CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
       OLLAMA_BASE_URL: http://host.docker.internal:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:14b}
@@ -467,6 +470,16 @@ services:
       LLAMACPP_OMNISRE_BASE_URL: ${LLAMACPP_OMNISRE_BASE_URL:-}
       LLAMACPP_OMNISRE_MODEL: ${LLAMACPP_OMNISRE_MODEL:-omnisre-27b}
       LLAMACPP_ENABLE_THINKING: ${LLAMACPP_ENABLE_THINKING:-true}
+    volumes:
+      # Chunk 12: the models (models.json), kept across rebuilds
+      - ./data/sre-assistant:/data
+      # Chunk 12: a model's {"env": "NAME"} key is looked up here, at the moment it's used: add a key to
+      # .env and it works without a restart. Read-only, and only the names models ask for are read.
+      - type: bind
+        source: ./.env
+        target: /lab-env/.env
+        read_only: true
+        bind: { create_host_path: false }   # no .env: fail clearly, don't make an empty folder called .env
     extra_hosts:
       # Docker Desktop already knows host.docker.internal; this makes it work on Linux too
       - "host.docker.internal:host-gateway"

@@ -6,6 +6,8 @@ make sre            # builds and starts it, opens http://localhost:18080
 
 Until now other people's clients talked to the GemFire MCP server: curl (`make call`), MCP Inspector, Claude Code. This chunk is **our own client**: a Spring Boot app (`sre-assistant/`) that connects to the MCP server, gives its 11 tools to a model, runs the tool-calling loop, and shows every step live in the browser. The model is picked **per question**: Claude, Qwen running locally on Ollama, or DaisyRose, Qwen 27b or OmniSRE on llama.cpp servers on the LAN, so you can ask them the same thing and compare.
 
+> **Since chunk 12** the models aren't fixed any more: they're added, edited and tested in the page's **Models** panel and saved in `data/sre-assistant/models.json`. The `.env` settings below now only *seed* that file the first time. `LlamaCppConfig` is gone; its levelled settings live on as each LAN model's own options. See [docs/12](12-any-model.md).
+
 ## Setup
 
 | For | You need | Check |
