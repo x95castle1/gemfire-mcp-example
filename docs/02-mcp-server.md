@@ -1,7 +1,7 @@
 # 02: The MCP server, and speaking MCP by hand
 
 ```bash
-docker compose --profile mcp up -d --build      # builds gfmcp/gemfire-mcp-server:1.0.0 from vendor/*.jar
+docker compose --profile mcp up -d --build      # builds gfmcp/gemfire-mcp-server:1.0.0 from gemfire-downloadables/*.jar
 docker compose logs mcp-server                  # startup summary: tools, resources, store, listen address
 
 scripts/mcp-curl.sh tools                       # tools/list
@@ -26,7 +26,7 @@ VERBOSE=1 scripts/mcp-curl.sh init              # see the raw HTTP headers
 | `GF_MCP_AUTH_FAILURE_LIMIT_ENABLED` | `false` | Lab only; otherwise 50 bad logins throttle your IP |
 | store mount | `:ro` | The MCP server never writes the store; only the forwarder does |
 
-The JAR's built-in config is a great read: `unzip -p vendor/gemfire-mcp-server-1.0.0.jar BOOT-INF/classes/application.yml`.
+The JAR's built-in config is a great read: `unzip -p gemfire-downloadables/gemfire-mcp-server-1.0.0.jar BOOT-INF/classes/application.yml`.
 
 ## The protocol, one session at a time
 

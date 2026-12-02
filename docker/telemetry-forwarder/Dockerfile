@@ -5,7 +5,7 @@ FROM eclipse-temurin:21-jre
 ARG GF_MCP_VERSION=1.0.0
 
 # ADD with a local .tar unpacks it: /opt/gemfire-telemetry-forwarder-<version>/{bin,lib}
-ADD vendor/gemfire-telemetry-forwarder-${GF_MCP_VERSION}.tar /opt/
+ADD gemfire-downloadables/gemfire-telemetry-forwarder-${GF_MCP_VERSION}.tar /opt/
 RUN ln -s /opt/gemfire-telemetry-forwarder-${GF_MCP_VERSION} /opt/forwarder \
  && useradd --system --uid 10001 --home-dir /opt/forwarder gfmcp
 USER gfmcp

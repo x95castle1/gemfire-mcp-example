@@ -1,4 +1,4 @@
-# Keep the build context small: only ./vendor and ./docker are needed by our Dockerfiles
+# Keep the build context small: only ./gemfire-downloadables and ./docker are needed by our Dockerfiles
 .git
 .idea
 data

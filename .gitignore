@@ -1,6 +1,6 @@
 # Vendor artifacts from support.broadcom.com (licensed, never commit)
-vendor/*
-!vendor/README.md
+gemfire-downloadables/*
+!gemfire-downloadables/README.md
 
 # Local secrets
 .env

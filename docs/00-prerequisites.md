@@ -2,7 +2,7 @@
 
 ## What you download
 
-GemFire MCP 1.0 is **not** a Docker image. Broadcom ships two artifacts (see [vendor/README.md](../vendor/README.md)):
+GemFire MCP 1.0 is **not** a Docker image. Broadcom ships two artifacts (see [gemfire-downloadables/README.md](../gemfire-downloadables/README.md)):
 
 - `gemfire-mcp-server-<v>.jar`: a self-contained Spring Boot app. It doesn't need GemFire installed, and it doesn't need access to the members' disks.
 - `gemfire-telemetry-forwarder-<v>.tar`: a small Java tool that runs next to the members, finds `.gfs` and `.log` files, and copies them to the store.

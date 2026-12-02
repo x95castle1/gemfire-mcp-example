@@ -1,4 +1,4 @@
-# vendor/
+# gemfire-downloadables/
 
 Put the licensed GemFire MCP artifacts here. Everything in this folder except this README is gitignored.
 
@@ -13,5 +13,5 @@ Put the licensed GemFire MCP artifacts here. Everything in this folder except th
 Check:
 
 ```bash
-ls -l vendor/
+ls -l gemfire-downloadables/
 ```

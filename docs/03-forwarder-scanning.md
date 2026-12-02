@@ -80,7 +80,7 @@ This becomes relevant in **chunk 13 (runner mode, optional)**: gemfire-runner's 
 
 ```bash
 # unpack the TAR somewhere scratch, then dump the strings and constants
-mkdir -p /tmp/fwd && tar -xf vendor/gemfire-telemetry-forwarder-1.0.0.tar -C /tmp/fwd
+mkdir -p /tmp/fwd && tar -xf gemfire-downloadables/gemfire-telemetry-forwarder-1.0.0.tar -C /tmp/fwd
 J=/tmp/fwd/gemfire-telemetry-forwarder-1.0.0/lib/gemfire-telemetry-forwarder-1.0.0.jar
 javap -p -constants -cp $J com.vmware.gemfire.telemetry.forwarder.MemberFiles | grep 'static final'
 javap -v -cp $J com.vmware.gemfire.telemetry.forwarder.ForwarderConfig | grep '= String'
