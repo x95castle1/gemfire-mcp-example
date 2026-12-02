@@ -77,7 +77,7 @@ So `make start` first runs `scripts/security.sh guard`:
    ```
 
    gemfire-init then recreates the regions. The persistent `Orders` region's data lives in the servers' own disk stores: still 10,000 entries after a switch.
-3. If the cluster is still running, it refuses and asks for `make stop && make start`. (Broadcom file, #13.)
+3. If the cluster is still running, it refuses and asks for `make stop && make start`. ([Broadcom file](issues-for-broadcom.md), GF-4.)
 
 ## Accounts
 
@@ -120,7 +120,7 @@ GemFire ships `org.apache.geode.examples.security.ExampleSecurityManager` in `ge
 
 **The forwarder is unaffected.** It reads files and writes to S3; it never talks to the cluster. The logs and stats in the telemetry store are protected by the store's credentials (SeaweedFS admin/admin), not by GemFire's.
 
-**gfsh prints the password.** `gfsh run --file` masks it in the `Executing` line but repeats it in clear in its summary (`Command-1 : connect --locator=locator[10334] --user=cluster --password=cluster`), so it appears in `make start`'s output. In the Broadcom file as #12.
+**gfsh prints the password.** `gfsh run --file` masks it in the `Executing` line but repeats it in clear in its summary (`Command-1 : connect --locator=locator[10334] --user=cluster --password=cluster`), so it appears in `make start`'s output. In the [Broadcom security file](issues-for-broadcom-security.md) as SEC-4.
 
 Until 10c the MCP server needs `GF_MCP_GEMFIRE_ALLOW_INSECURE_URL=true`, because `username-password` over plain http to another host is refused at startup. It logs: *"gf-mcp.gemfire.url 'http://locator:7070' is plaintext and not loopback, allowed only because …allow-insecure-url=true. The username and password sent on every cluster call…"*.
 
@@ -212,7 +212,7 @@ MCP audit for those runs: `jeremy success`, `robert denied search_logs`, `robert
 
 (Claude wasn't run in this round: the lab was restarted from a shell without `ANTHROPIC_API_KEY`. `make sre` from your shell passes it.)
 
-**Two findings** (#10 and #11 in the Broadcom file):
+**Two findings** (SEC-1 and SEC-3 in the [Broadcom security file](issues-for-broadcom-security.md)):
 - **Per-tool scopes don't hide log *content*.** robert couldn't call `search_logs`, but `assess_cluster_health` (allowed) told him *"3 partition lines were logged"* and when members were forced out. Its `membership_events` check reads the logs. To really keep a group away from logs you'd also have to gate `assess_cluster_health`, `get_membership_timeline` and `collect_member_departure_evidence`, which leaves viewers with little.
 - **An MCP session isn't bound to who opened it.** A session opened with `lab-cli`'s token accepted `tools/list` with `lab-viewer`'s token. Every request is still authenticated and scope-checked on its own, so nothing leaks, and it's exactly why the SRE app can open one session as itself and then call tools as you. But the MCP security best practices say servers should bind session IDs to the user.
 

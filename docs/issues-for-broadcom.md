@@ -1,22 +1,26 @@
-# Issues found while building the lab (candidates to report to Broadcom)
+# Issues found while building a GemFire MCP lab
 
-Found between 2026-11-23 and 2026-11-24 while building this lab, mostly during chunks 6 (failure scenarios) and 8 (observability). Each issue has the versions, steps to reproduce, what we expected, what happened, the evidence (log lines and tool output copied verbatim), the workaround we used, and how sure we are.
+Found between 2026-11-23 and 2026-11-25 while building a Docker Compose lab around the GemFire MCP Server 1.0: failure scenarios, observability, and security. The GemFire issues were checked against the [GemFire 10.3.5 release notes](https://techdocs.broadcom.com/us/en/vmware-tanzu/data-solutions/tanzu-gemfire/10-3/gf/release_notes.html) on 2026-12-02; none is listed as fixed there.
 
-| # | Product | Issue | Type | Confidence |
+Each issue has the versions, steps to reproduce, what we expected, what happened, the evidence (log lines and tool output copied verbatim), the workaround we used, and how sure we are. Security findings are reported separately.
+
+| ID | Product | Issue | Type | Confidence |
 |---|---|---|---|---|
-| 1 | GemFire MCP Server 1.0.0 | `get_membership_timeline` records an isolated member's one-sided view as fact for the whole cluster, then misses the real departures that follow | Bug | High: reproduced and checked against ground truth |
-| 2 | GemFire 10.3.4 | After an auto-reconnect, the Management REST API reports the member's `status` as `"starting"` permanently | Bug | High: seen on 3 different servers |
-| 3 | GemFire 10.3.4 | After a quorum loss, the reconnecting locator waits indefinitely for a quorum of members that no longer exist; restarted servers can't join and exit | Question / docs | Medium: seen twice; might be by design |
-| 4 | GemFire MCP Server 1.0.0 | `assess_cluster_health` returns UNKNOWN for stats-based checks while the Management REST API is down, though the telemetry store has the data | Enhancement | High (observed); whether it's intended is unknown |
-| 5 | GemFire MCP Server 1.0.0 | `membership_events` keeps the overall status CRITICAL for 15 minutes after a full recovery, with no sign the event is over | Enhancement | High (observed); likely by design |
-| 6 | Spring for GemFire 2.0.1 + GemFire 10.3.4 | Every client startup logs 3 ERROR-level `DEPRECATED` stack traces from `ClientCacheFactoryBean.configurePool` | Bug / noise | High: every startup |
-| 7 | GemFire 10.3.4 | `No host/bind address specified: Using localhost` logged at INFO twice on every Management REST request about a member: 47% of each server's log | Bug / noise | High: measured, and the workaround removed it |
-| 8 | GemFire 10.3.4 | A server's Prometheus `/metrics` endpoint only starts if the developer REST API is enabled too | Question / docs | High: confirmed in the code |
-| 9 | GemFire MCP Server 1.0.0 + forwarder 1.0.0 | No metrics endpoint on either component; the audit log has no MCP method/tool name; with the failed-login limit off, failed logins aren't audited at all | Enhancement | High (observed) |
-| 10 | GemFire MCP Server 1.0.0 | Per-tool scopes don't keep log content from a caller without `gemfire:logs`: `assess_cluster_health` (and the timeline tools) report what the logs say | Docs / enhancement | High: reproduced with RBAC on |
-| 11 | GemFire MCP Server 1.0.0 | Streamable HTTP sessions aren't bound to the principal that created them; no unauthenticated health endpoint, so probes count as failed logins | Enhancement | High (observed) |
-| 12 | GemFire 10.3.4 (gfsh) | `gfsh run --file` echoes `connect --password=…` in clear text in its command summary | Bug | High: every run |
-| 13 | GemFire 10.3.4 | After a locator's `security-manager` is removed, the cluster configuration keeps it: servers inherit it and fail to start | Question / docs | High: reproduced both ways |
+| **GemFire** | | | | |
+| GF-1 | GemFire 10.3.4 | After an auto-reconnect, the Management REST API reports the member's `status` as `"starting"` permanently | Bug | High: seen on 3 servers; GemFire's own `memberReadiness` stat says the member is ready |
+| GF-2 | GemFire 10.3.4 | `No host/bind address specified: Using localhost` logged twice on every Management REST request about a member: 47% of each server's log | Bug / noise | High: measured, and the workaround removed it |
+| GF-3 | GemFire 10.3.4 | Deprecated API calls are logged at ERROR, with a full stack trace | Bug / noise | High: every client startup |
+| GF-4 | GemFire 10.3.4 | After a locator's `security-manager` is removed, the cluster configuration keeps it: servers inherit it and fail to start | Question / docs | High: reproduced both ways |
+| GF-5 | GemFire 10.3.4 | A locator reconnecting after a quorum loss gives no sign that it needs an operator | Docs / logging | High (observed); the behaviour itself matches the docs |
+| **Spring for GemFire** | | | | |
+| SGF-1 | Spring for GemFire 2.0.1 | `ClientCacheFactoryBean.configurePool` calls 3 pool APIs that GemFire 10.3 deprecates, at every startup, whether or not they're configured | Bug | High: every startup |
+| **GemFire MCP Server** | | | | |
+| MCP-1 | GemFire MCP Server 1.0.0 | `get_membership_timeline` moves a real crash back in time into an earlier quorum-loss event, reports departures for members that never left, and reports a stale message about a member's old incarnation as new | Bug | High: reproduced on demand, before/after captured |
+| MCP-2 | GemFire MCP Server 1.0.0 | `assess_cluster_health` returns UNKNOWN for stats-based checks while the Management REST API is down, though the telemetry store has the data | Enhancement | High (observed) |
+| MCP-3 | GemFire MCP Server 1.0.0 | `membership_events` keeps the overall status CRITICAL for 15 minutes after a full recovery, with no sign the event is over | Enhancement | High (observed); likely by design |
+| MCP-4 | GemFire MCP Server 1.0.0 + telemetry forwarder 1.0.0 | No metrics endpoint on either component | Enhancement | High (observed) |
+| MCP-5 | GemFire MCP Server 1.0.0 | The audit log has no MCP method or tool name for successful calls | Enhancement | High (observed) |
+| MCP-6 | GemFire MCP Server 1.0.0 | No unauthenticated health endpoint, so container probes are audited as failed logins | Enhancement | High (observed) |
 
 ## Environment
 
@@ -25,73 +29,16 @@ Found between 2026-11-23 and 2026-11-24 while building this lab, mostly during c
 | GemFire | `gemfire/gemfire:10.3.4-jdk17` Docker image, G1 GC; 1 locator + 3 servers in Docker Compose (Docker Desktop on macOS) |
 | Membership settings | defaults: `member-timeout=5000`, `enable-network-partition-detection=true`, `disable-auto-reconnect=false`, `max-wait-time-reconnect=60000`, `max-num-reconnect-tries=3` |
 | Regions | `Customers` PARTITION_REDUNDANT, `Orders` PARTITION_REDUNDANT_PERSISTENT, `Sessions` PARTITION, `Products` REPLICATE |
-| GemFire MCP Server | `gemfire-mcp-server-1.0.0.jar` on Eclipse Temurin 21; `GF_MCP_GEMFIRE_URL` → locator Management REST |
+| Security (GF-4 only) | `security-manager=org.apache.geode.examples.security.ExampleSecurityManager` with `security.json`; cluster configuration on |
+| GemFire MCP Server | `gemfire-mcp-server-1.0.0.jar` on Eclipse Temurin 21; `GF_MCP_GEMFIRE_URL` → locator Management REST. Basic auth, or OAuth with RBAC (Keycloak 26.8.2) where noted |
 | Telemetry forwarder | `gemfire-telemetry-forwarder-1.0.0`, 10 s interval, S3 store (SeaweedFS 4.55) |
 | Client | Spring Boot 4.1.1, `com.vmware.gemfire:spring-boot-4.1-gemfire-10.3:2.0.1` (pulls in `spring-data-4.1-gemfire-10.3-2.0.1`), `gemfire-core:10.3.4` |
 
 ---
 
-## 1. `get_membership_timeline` takes an isolated member's view as cluster-wide fact
+# GemFire
 
-**Product:** GemFire MCP Server 1.0.0, tool `get_membership_timeline`
-
-**Steps to reproduce**
-1. Healthy cluster: locator + server-1..3.
-2. Isolate one server from the network: `docker network disconnect <net> server-3` (it stays running).
-3. Wait ~20 s. server-3 detects it's cut off, logs a quorum loss, and forces itself out. Reconnect it to the network; it rejoins.
-4. Later, kill the locator for real (`docker kill`), then bring it back.
-5. Later, kill two servers for real at once (`docker kill server-1 server-2`).
-6. Call `get_membership_timeline` over the whole window.
-
-**What actually happened** (from our record of what we did, UTC):
-```
-18:56:53  isolate        server-3
-18:58:55  locator-down   locator          (docker kill)
-19:00:08  kill-majority  server-1 server-2 (docker kill)
-```
-
-**What the tool returned** (filtered to time, member and kind):
-```
-18:57:01.872  locator   SUSPECTED
-18:57:02.886  server-3  SUSPECTED
-18:57:04.374  server-1  SUSPECTED
-18:57:06.871  server-2  SUSPECTED
-18:57:08.255  server-3  FORCED_DISCONNECT
-18:57:11.930  -         QUORUM_LOSS
-18:57:11.931  locator   CRASHED                <- wrong: the locator was fine; only server-3 lost contact
-18:57:11.931  server-1  LOST_IN_QUORUM_LOSS    <- wrong: server-1 stayed in the cluster
-18:57:11.931  server-2  LOST_IN_QUORUM_LOSS    <- wrong: server-2 stayed in the cluster
-18:58:13.491  server-3  RECONNECTED
-18:59:37.087  locator   REJOINED               <- but no departure event for the real kill at 18:58:55
-19:00:14.085  -         QUORUM_LOSS
-19:00:14.105  server-3  FORCED_DISCONNECT
-19:00:15.109  locator   FORCED_DISCONNECT
-                                               <- no departure events for server-1/server-2 killed at 19:00:08
-19:06:00.915  server-1  REJOINED
-19:06:00.915  server-2  REJOINED
-19:06:25.051  server-3  RECONNECTED
-```
-
-**Expected**
-- The 18:57 quorum loss was declared by **server-3 alone**, from its own isolated side. It should be attributed to server-3, or marked as one member's view, not turned into `CRASHED` / `LOST_IN_QUORUM_LOSS` events for the members that stayed in the cluster.
-- The real locator departure at 18:58:55 (the other members logged "Member at locator… unexpectedly left the distributed cache" at 18:59:01) should appear as a departure.
-- The real departures of server-1 and server-2 at 19:00:08 should appear.
-
-**Evidence behind the 18:57:11 events** (server-3's own log, the only member that logged them):
-```
-2026-11-24T18:57:11.930Z server-3 WARN  total weight lost in this view change is 28 of 38.  Quorum has been lost!
-2026-11-24T18:57:11.931Z server-3 FATAL Possible loss of quorum due to the loss of 3 cache processes: [locator(...), server-2(...), server-1(...)]
-2026-11-24T18:57:12.948Z server-3 ERROR cluster membership failed due to
-  org.apache.geode.ForcedDisconnectException: Exiting due to possible network partition event due to loss of 3 cache processes: [locator(...
-```
-
-**Impact:** An AI client relying on this tool gets a wrong incident history: a locator "crash" that never happened, and servers counted as gone (Claude worked out "528 s") when they never left. In our test, Claude noticed the timeline contradicted `search_logs` and rebuilt the history from logs and stats, but a less careful client would report the wrong story.
-
-**Workaround:** cross-check with `search_logs` (signals `membership`, `partition`, `forced_disconnect`) and the stats history.
-
----
-
-## 2. Member `status` stays `"starting"` after an auto-reconnect
+## GF-1. Member `status` stays `"starting"` after an auto-reconnect
 
 **Product:** GemFire 10.3.4, Management REST API (`GET /management/v1/members/{id}`). The GemFire MCP Server's `list_members` passes it on as-is.
 
@@ -119,6 +66,14 @@ Server log at the end of the reconnect:
 ```json
 [{"name":"server-1","status":"starting"},{"name":"server-2","status":"online"},{"name":"server-3","status":"online"}]
 ```
+
+**GemFire contradicts itself.** Reproduced again on 2026-12-02 (server-3 cut off the network for 60 s, then reconnected). At 14:28:32 UTC, after the reconnect and a locator restart, the same member at the same moment:
+```
+GET /management/v1/members/server-3          → {"status":"starting"}
+server-3's own /metrics/ (10.3's new stat)   → gemfire_memberReadiness{...,member="server-3(server-3:1)<v3>:42587"} 1.0
+```
+The 10.3 release notes describe `memberReadiness` as 0 "during startup or auto-reconnect, before required services are up" and 1 when the member "has successfully started and is ready". So the stat knows the reconnect finished; the REST `status` doesn't.
+
 A restarted (not reconnected) member goes back to `online`. Only the auto-reconnect path leaves it at `starting`.
 
 **Impact**
@@ -129,41 +84,180 @@ A restarted (not reconnected) member goes back to `online`. Only the auto-reconn
 
 ---
 
-## 3. After a quorum loss, the locator waits for members that no longer exist; restarted servers can't join
+## GF-2. `No host/bind address specified: Using localhost` fills the server logs
 
-**Product:** GemFire 10.3.4 (membership / locator auto-reconnect). This may be by design; we'd like it confirmed and documented.
+**Product:** GemFire 10.3.4 (`org.apache.geode.metrics.PublishingService`)
 
-**Steps to reproduce**
-1. Healthy cluster: 1 locator + 3 servers, defaults.
-2. `docker kill server-1 server-2`, both at the same moment.
-3. The locator, acting as coordinator, sees 25 of 38 weight lost, declares a network partition, and forces server-3 **and itself** out (expected: split-brain protection).
-4. Restart server-1 and server-2 (`docker start`).
+**Steps to reproduce:** start a server without `http-service-bind-address`. Call the locator's Management REST API about that member repeatedly, e.g. `GET /management/v1/members/server-1` every 5 s (a typical container healthcheck).
 
-**Expected:** the surviving locator re-forms the cluster, and the restarted servers join it, or at least keep retrying until it's ready.
+**Actual:** two INFO lines per request in the **server's** log:
+```
+[info 2026/11/24 20:05:08.114 GMT server-2 <P2P message reader for locator(locator:1:locator)<ec><v0>:54338 unshared ordered sender uid=8 ...> tid=0x96] No host/bind address specified: Using localhost server-2
+[info 2026/11/24 20:05:08.114 GMT server-2 <P2P message reader for locator(locator:1:locator)<ec><v0>:54338 unshared ordered sender uid=8 ...> tid=0x96] No host/bind address specified: Using localhost server-2
+```
+Measured: **1,138 of 2,401 lines (47%)** of server-2's log, and 24 lines a minute per server with a 5 s healthcheck. The same message comes from `PublishingService.getHostname()`, which builds the member's metrics URL. It apparently runs on every member-info request, even when `gemfire.prometheus.metrics.emission` is `None`.
 
-**Actual**
-- The locator's reconnect waits for a quorum of the **old** view's members, which are dead:
+We measured only the per-member endpoint. The GemFire MCP Server reads the list endpoint (`GET /management/v1/members`), which returns the same per-member information, so it very likely triggers the message for every member on every call; we didn't measure that.
+
+**Expected:** log it once at startup (or at DEBUG), not on every request.
+
+**Impact:** half of each server's log is noise. These are the logs operators read, and the logs the GemFire MCP Server's `search_logs` searches, with a 500-event cap per call.
+
+**Workaround:** set `--http-service-bind-address=<host>` on each server. The count went from 24 lines a minute to **0**.
+
+---
+
+## GF-3. Deprecated API calls are logged at ERROR with a stack trace
+
+**Product:** GemFire 10.3.4 (`gemfire-core`, the client-side deprecation logging in `PoolFactoryImpl`). Seen through Spring for GemFire; the calls themselves are SGF-1.
+
+**Actual:** each call to a deprecated `PoolFactory` method logs an **ERROR** line with a full `DeprecatedException` stack trace:
+```
+ERROR o.a.g.internal.cache.PoolFactoryImpl : DEPRECATED: Method public abstract org.apache.geode.cache.client.PoolFactory org.apache.geode.cache.client.PoolFactory.setMinConnections(int) is deprecated and will be removed in the next major release.
+org.apache.geode.logging.internal.deprecation.DeprecatedException:
+	at org.apache.geode.internal.cache.PoolFactoryImpl.setMinConnections(PoolFactoryImpl.java:250) ~[gemfire-core-10.3.4.jar!/:na]
+	at org.springframework.data.gemfire.client.ClientCacheFactoryBean.configurePool(ClientCacheFactoryBean.java:289) ~[spring-data-4.1-gemfire-10.3-2.0.1.jar!/:na]
+	...
+```
+
+**Expected:** a deprecation notice at WARN, without a stack trace (or with it only at DEBUG). Nothing has failed; the call works.
+
+**Impact:** ERROR-level noise in every client's logs. ERROR lines are what an operator, or an AI assistant using `search_logs` with `min_severity: ERROR`, looks at first.
+
+---
+
+## GF-4. Turning security off: the cluster configuration keeps the `security-manager`
+
+**Product:** GemFire 10.3.4 with cluster configuration (`enable-cluster-configuration=true` on the locator, `use-cluster-configuration=true` on servers). Question / docs.
+
+**What we did**
+1. Ran the cluster with `security-manager=org.apache.geode.examples.security.ExampleSecurityManager` (plus `security.json` on the classpath) on every member.
+2. Stopped every member, then started them all again **without** any security properties and without `security.json`. The locator's `ConfigDiskDir` was kept.
+
+**What happened**
+- The locator started unsecured (`/management/v1/ping` answered 200 without credentials).
+- Every server exited at startup:
+  ```
+  [info  ...] The security-manager configuration attribute can not be modified.
+  [error ...] org.apache.geode.security.AuthenticationFailedException: ExampleSecurityManager: unable to find json resource "security.json" as specified by [security-json].
+  [fatal ...] Server is shutting down due to an exception during startup
+  ```
+- Deleting `ConfigDiskDir_<locator>` (and recreating the regions) fixed it.
+
+**Questions**
+- Is it intended that the cluster configuration keeps `security-manager` once the locator no longer has one? The result is an unsecured locator whose servers are told to be secured.
+- If it is, what's the supported way to remove security from a cluster without losing the rest of the cluster configuration? (`gfsh export/import cluster-configuration` with an edited `cluster.properties`?) The security docs could cover "disabling security".
+
+---
+
+## GF-5. A locator reconnecting after a quorum loss gives no sign that it needs an operator
+
+**Product:** GemFire 10.3.4 (membership / locator auto-reconnect). Docs and logging request; the behaviour matches the documentation.
+
+**What we did:** `docker kill server-1 server-2` at the same moment (2 of 3 servers). The locator, as coordinator, lost 25 of 38 weight, declared a network partition, and forced server-3 **and itself** out: split-brain protection, as documented. Then we restarted server-1 and server-2.
+
+**What happened**
+- The locator's reconnect waited for a quorum of the **old** view's members, which were dead:
   ```
   [info 2026/11/24 19:04:45.908 GMT locator <Location services restart thread> tid=0xdd] quorum check: timeout waiting for responses.  2 responses received
   [info 2026/11/24 19:04:45.909 GMT locator <Location services restart thread> tid=0xdd] quorum check: contacted 2 processes with 13 member weight units.  Threshold for a quorum is 19
   ```
-- Meanwhile its locator port refuses connections, so the restarted servers **give up and exit** on startup:
+- While reconnecting it provides no discovery service, so the restarted servers exited at startup:
   ```
   [info 2026/11/24 19:01:05.704 GMT server-1 <main> tid=0x1] Unable to contact locator locator/<unresolved>:10334: java.net.ConnectException: Connection refused
   [fatal 2026/11/24 19:01:05.712 GMT server-1 <main> tid=0x1] Server is shutting down due to an exception during startup
   ```
-- No progress for ~5 minutes until we restarted the locator by hand. After that, everything recovered within about a minute: the servers joined and server-3's reconnect succeeded. We reproduced this a second time with the same result.
+- No progress for ~5 minutes until we restarted the locator. Everything then recovered within about a minute. Reproduced twice.
 
-**Questions for Broadcom**
-- Is the reconnecting locator supposed to wait indefinitely when the old quorum members are gone, or does it give up after `max-num-reconnect-tries`?
-- Is "restart the locator(s) after a quorum loss" the documented recovery procedure? If so, a log line saying that would help operators (and AI assistants reading the logs).
-- Should a starting server retry the locator for longer, rather than exiting after one refused connection?
+**What the docs say:** [Handling Forced Cache Disconnection Using Auto-reconnect](https://techdocs.broadcom.com/us/en/vmware-tanzu/data-solutions/tanzu-gemfire/10-3/gf/managing-member-reconnect.html) describes this exactly: a locator "does a quorum-based reconnect" against the members of its last view, "provides no discovery services" while reconnecting, and under *Operator Intervention*: "You may need to intervene in the auto-reconnect process if processes or hardware have crashed… the members in a 'reconnecting' state will not be able to find the lost processes and will not rejoin the system until they can contact a locator."
+
+**Suggestions**
+- **Docs:** say *what* the intervention is (restart the locator? call `stopReconnecting()`?), and how `max-num-reconnect-tries` applies to a locator's quorum-based reconnect: the page says a member tries "until it is told to stop", while our locator kept going for ~5 minutes with the default of 3 tries.
+- **Logging:** the `quorum check` lines are at INFO and say nothing about what to do. One WARN after a few failed checks, e.g. "waiting for a quorum of the previous view (locator, server-1, server-2, server-3); if those processes are gone, restart this locator", would tell an operator (or an AI assistant reading the logs) what's going on.
 
 **Workaround:** restart the locator if it's running but its Management REST API hasn't answered for ~45 s, then start the servers.
 
 ---
 
-## 4. `assess_cluster_health` returns UNKNOWN for stats-based checks while the locator is down
+# Spring for GemFire
+
+## SGF-1. `configurePool` calls 3 deprecated `PoolFactory` methods at every startup
+
+**Product:** `spring-boot-4.1-gemfire-10.3:2.0.1` / `spring-data-4.1-gemfire-10.3-2.0.1` with `gemfire-core:10.3.4`
+
+**Steps to reproduce:** a minimal Spring Boot 4.1 app with the starter and `spring.data.gemfire.pool.locators` set. Start it.
+
+**Actual:** `ClientCacheFactoryBean.configurePool` (line 289 and nearby) calls three methods GemFire 10.3 deprecates, each logged as an ERROR with a stack trace (GF-3):
+```
+ERROR ... PoolFactory.setMinConnections(int) is deprecated ...        (PoolFactoryImpl.java:250)
+ERROR ... PoolFactory.setMaxConnections(int) is deprecated ...        (PoolFactoryImpl.java:229)
+ERROR ... PoolFactory.setPRSingleHopEnabled(boolean) is deprecated ... (PoolFactoryImpl.java:428)
+```
+We set none of these properties.
+
+**Expected:** a Spring for GemFire release built for GemFire 10.3 doesn't call APIs that GemFire 10.3 deprecates, or at least calls them only when the user set those properties.
+
+**Workaround:** none in our code (the calls come from the framework). We left them visible rather than silence a GemFire logger.
+
+---
+
+# GemFire MCP Server
+
+## MCP-1. `get_membership_timeline` turns an isolated member's view into cluster-wide departures
+
+**Product:** GemFire MCP Server 1.0.0, tool `get_membership_timeline`
+
+Three related problems, all from one short scenario, reproduced on 2026-12-02 against a healthy 4-member cluster.
+
+**Steps to reproduce** (ground truth from our own record, UTC)
+```
+14:22:47  isolate       server-3   docker network disconnect <net> server-3   (it keeps running)
+14:23:48  heal          server-3   docker network connect <net> server-3      (it auto-reconnects)
+14:25:50  locator-down  locator    docker kill locator
+14:26:51  heal          locator    docker start locator
+```
+Then call `get_membership_timeline` with `start=14:21:47Z`, `end=14:27:48Z`.
+
+**What actually happened.** server-3, cut off, saw everyone else as gone, declared a quorum loss **on its own side** and forced itself out. The other three members never left; they logged server-3's removal. server-3 reconnected at 14:24:06. Two minutes later the locator was killed for real; server-1 and server-2 logged it at 14:25:56:
+```
+[info 2026/12/02 14:25:56.106 GMT server-1 <Geode View Processor1> tid=0x117] Member at locator(locator:1:locator)<ec><v0>:52774 unexpectedly left the distributed cache: departed membership view
+```
+
+**What the tool returned**
+```
+time          member    type                 sources                         lost
+14:22:55.192  server-2  SUSPECTED            server-3
+14:22:56.557  server-3  SUSPECTED            locator,server-1,server-2
+14:22:57.680  server-1  SUSPECTED            server-3
+14:23:00.179  locator   SUSPECTED            server-3
+14:23:01.904  server-3  FORCED_DISCONNECT    locator,server-1,server-2,server-3
+14:23:05.282  -         QUORUM_LOSS          server-3                        locator,server-1,server-2
+14:23:05.283  locator   CRASHED              server-1,server-2,server-3      <- (a) the 14:25:50 crash, moved here
+14:23:05.283  server-1  LOST_IN_QUORUM_LOSS  server-3                        <- (b) never left
+14:23:05.283  server-2  LOST_IN_QUORUM_LOSS  server-3                        <- (b) never left
+14:24:06.885  server-3  RECONNECTED          locator,server-1,server-2
+14:24:39.604  server-3  SUSPECTED            server-3                        <- (c) about the old incarnation
+14:26:54.862  locator   REJOINED             server-1,server-2,server-3
+flaps: locator "out of the view from 14:23:05 to 14:26:54, 229 s"            <- really ~65 s, from 14:25:50
+```
+
+**(a) A later, real departure is merged into an earlier quorum-loss event.** Queried *before* the locator kill, the same window had `14:23:05.283 locator LOST_IN_QUORUM_LOSS sources=server-3`. After the kill, that event became `CRASHED` with `sources=server-1,server-2,server-3`, **still timestamped 14:23:05**. There is no event at 14:25:50–56. An AI client reading this reports a locator crash 2¾ minutes before it happened, and an outage four times longer than the real one. This is the most serious of the three: the ordering of a cluster's history is wrong.
+
+**(b) An isolated member's quorum loss produces departures for the members that stayed.** server-1 and server-2 get `LOST_IN_QUORUM_LOSS`, and with (a) the locator gets `CRASHED`, at the moment server-3 lost contact with them. The tool's description does warn that a `LOST_IN_QUORUM_LOSS` member "may still be running" in a network partition, and `sources` correctly names server-3 alone. But the tool has what it needs to tell which side was cut off: three members reported server-3 `FORCED_DISCONNECT` 3 seconds earlier, and no member reported server-1 or server-2 leaving. Suggestion: when a quorum loss is reported only by members that were themselves just forced out, attribute it to them ("server-3 lost contact with locator, server-1, server-2") instead of emitting departures for the others.
+
+**(c) A stale message about a member's previous incarnation is reported as a new event.** The 14:24:39 `server-3 SUSPECTED` comes from server-3's log after it reconnected:
+```
+[info 2026/12/02 14:24:39.604 GMT server-3 <Membership Messenger Receiver Non-Blocking> tid=0x21] received suspect message from locator(locator:1:locator)<ec><v0>:52774 for server-3(server-3:1)<v1>:42587: Member isn't responding to heartbeat requ…
+```
+`<v1>` is the incarnation that was forced out; the reconnected member is `server-3(server-3:1)<v3>:42587`. Events seem to be keyed on the member *name*, so a late message about the old member ID looks like new trouble for the reconnected member.
+
+**Earlier sighting (2026-11-24, 10.3.4):** a longer run (isolate server-3, then kill the locator, then kill server-1 and server-2) showed the same pattern: a locator `CRASHED` at the time of server-3's quorum loss with no event for the real kill, and no departures for server-1 and server-2 at the time they were killed. That data has since aged out of the store.
+
+**Workaround:** cross-check with `search_logs` (signals `membership`, `partition`, `forced_disconnect`). In our first test Claude noticed the timeline contradicted `search_logs` and rebuilt the history from logs and stats; a less careful client would report the wrong story.
+
+---
+
+## MCP-2. `assess_cluster_health` returns UNKNOWN for stats-based checks while the locator is down
 
 **Product:** GemFire MCP Server 1.0.0, tool `assess_cluster_health`. Enhancement request.
 
@@ -186,7 +280,7 @@ A restarted (not reconnected) member goes back to `online`. Only the auto-reconn
 
 ---
 
-## 5. `membership_events` keeps the overall status CRITICAL for 15 minutes after recovery
+## MCP-3. `membership_events` keeps the overall status CRITICAL for 15 minutes after recovery
 
 **Product:** GemFire MCP Server 1.0.0, `assess_cluster_health` check `membership_events`. Minor enhancement; likely by design.
 
@@ -200,153 +294,59 @@ A restarted (not reconnected) member goes back to `online`. Only the auto-reconn
 
 ---
 
-## 6. Spring for GemFire logs 3 ERROR-level `DEPRECATED` stack traces at every client startup
+## MCP-4. No metrics endpoint on the MCP server or the forwarder
 
-**Product:** `spring-boot-4.1-gemfire-10.3:2.0.1` / `spring-data-4.1-gemfire-10.3-2.0.1` with `gemfire-core:10.3.4`
+**Product:** GemFire MCP Server 1.0.0, telemetry forwarder 1.0.0. Enhancement request.
 
-**Steps to reproduce:** a minimal Spring Boot 4.1 app with the starter and `spring.data.gemfire.pool.locators` set. Start it.
-
-**Actual:** three ERROR lines, each with a full `DeprecatedException` stack trace:
+The MCP server JAR has Micrometer core but no Actuator metrics or Prometheus registry. The forwarder reports itself only as a log line every minute:
 ```
-ERROR o.a.g.internal.cache.PoolFactoryImpl : DEPRECATED: Method public abstract org.apache.geode.cache.client.PoolFactory org.apache.geode.cache.client.PoolFactory.setMinConnections(int) is deprecated and will be removed in the next major release.
-org.apache.geode.logging.internal.deprecation.DeprecatedException:
-	at org.apache.geode.internal.cache.PoolFactoryImpl.setMinConnections(PoolFactoryImpl.java:250) ~[gemfire-core-10.3.4.jar!/:na]
-	at org.springframework.data.gemfire.client.ClientCacheFactoryBean.configurePool(ClientCacheFactoryBean.java:289) ~[spring-data-4.1-gemfire-10.3-2.0.1.jar!/:na]
-	...
-ERROR ... PoolFactory.setMaxConnections(int) is deprecated ...       (PoolFactoryImpl.java:229)
-ERROR ... PoolFactory.setPRSingleHopEnabled(boolean) is deprecated ... (PoolFactoryImpl.java:428)
+plane=stats membersDiscovered=4 rolledShipped=1 liveShipped=863 bytesShipped=951297958 uploadFailures=0 millisSinceLastSuccessfulUpload=277 oldestUnshippedRolledAgeMillis=0
 ```
+We chart both by parsing logs in Loki, which works but is fragile.
 
-**Expected:** a supported Spring for GemFire release shouldn't call APIs its matching GemFire release deprecates, or it should at least only call them when the user set those properties. Separately: should a deprecation notice be logged at **ERROR** with a stack trace? WARN without a trace seems more proportionate.
-
-**Impact:** ERROR-level noise in every client's logs. These are exactly the logs an operator, or an AI assistant using `search_logs` with `min_severity: ERROR`, will look at first.
-
-**Workaround:** none in our code (the calls come from the framework). We left them visible rather than silence a GemFire logger.
+**Suggestion:** a `/metrics` endpoint on each: requests, tool calls by name and outcome, store read latency, circuit-breaker state; and for the forwarder, ship counts, bytes, failures and lag.
 
 ---
 
-## 7. `No host/bind address specified: Using localhost` fills the server logs
+## MCP-5. The audit log doesn't name the MCP method or tool for successful calls
 
-**Product:** GemFire 10.3.4 (`org.apache.geode.metrics.PublishingService`)
+**Product:** GemFire MCP Server 1.0.0, `gf-mcp.audit`. Enhancement request.
 
-**Steps to reproduce:** start a server without `http-service-bind-address`. Call the locator's Management REST API about that member repeatedly, e.g. `GET /management/v1/members/server-1` every 5 s (a typical container healthcheck). Other clients of that endpoint, such as the GemFire MCP Server, presumably trigger it too, but we only measured the healthcheck.
-
-**Actual:** two INFO lines per request in the **server's** log:
+Each audit line for a successful request describes the HTTP request only:
 ```
-[info 2026/11/24 20:05:08.114 GMT server-2 <P2P message reader for locator(locator:1:locator)<ec><v0>:54338 unshared ordered sender uid=8 ...> tid=0x96] No host/bind address specified: Using localhost server-2
-[info 2026/11/24 20:05:08.114 GMT server-2 <P2P message reader for locator(locator:1:locator)<ec><v0>:54338 unshared ordered sender uid=8 ...> tid=0x96] No host/bind address specified: Using localhost server-2
+"method":"POST","path":"/mcp","status":200,"durationMs":161
 ```
-Measured: **1,138 of 2,401 lines (47%)** of server-2's log, and 24 lines a minute per server with a 5 s healthcheck. The same message comes from `PublishingService.getHostname()`, which builds the member's metrics URL. It apparently runs on every member-info request, even when `gemfire.prometheus.metrics.emission` is `None`.
+so you can't tell `tools/list` from a `search_logs` call, or which tool was slow. Denied calls already name the tool (`"outcome":"denied","tool":"search_logs","requiredScope":"gemfire:logs"`), so the information is available.
 
-**Expected:** log it once at startup (or at DEBUG), not on every request.
-
-**Impact:** half of each server's log is noise. These are the logs operators read, and the logs the GemFire MCP Server's `search_logs` searches, with a 500-event cap per call.
-
-**Workaround:** set `--http-service-bind-address=<host>` on each server. The count went from 24 lines a minute to **0**.
+**Suggestion:** add the JSON-RPC method and, for `tools/call`, the tool name to every audit line. Then the audit log answers "what did the AI do?".
 
 ---
 
-## 8. A server's Prometheus endpoint needs the developer REST API
+## MCP-6. No unauthenticated health endpoint
 
-**Product:** GemFire 10.3.4 (`GemFireCacheImpl.startMetricsApi`)
+**Product:** GemFire MCP Server 1.0.0, OAuth mode. Enhancement request.
 
-**Steps to reproduce:** start a server with `-Dgemfire.prometheus.metrics.emission=Default` and `--http-service-port=7070`.
+Every path except `/.well-known/oauth-protected-resource` requires authentication, `/actuator/health` included. A Docker or Kubernetes probe without credentials therefore produces an audited `auth_failure` on every probe (we saw one every 3 s, from 127.0.0.1), and counts toward the 50-failures-per-5-minutes throttle for the probe's source address.
 
-**Actual:** the server logs `Metrics endpoint will not be started` and `:7070/metrics` isn't served. In `GemFireCacheImpl.startMetricsApi` the endpoint starts only if:
-- the member is a locator with the Management REST service (or a started JMX manager) enabled, **or**
-- the member is a server with **`start-dev-rest-api=true`**.
+**Workaround:** probe the protected-resource metadata path.
 
-With `--start-rest-api=true` it works, but that also exposes the developer REST API (`/gemfire-api`, read/write access to region data) just to get metrics.
-
-**Questions:**
-- Is that coupling intended?
-- If it is, the metrics documentation should say so. The log line could also say *why* the endpoint won't start; it already does for the other cases ("disabled by http-services configuration", "Unable to find the Prometheus metrics WAR").
-
-Two smaller notes from the same work:
-- `/metrics` answers with a `301` to `/metrics/`. Scrape configs need the trailing slash.
-- Most metrics carry `member="server-2(server-2:1)<v2>:58389"`. The view id and port change on every restart, so each restart starts a new time series. We rewrite it to `server-2` in Prometheus.
+**Suggestion:** an explicit unauthenticated liveness/readiness endpoint (e.g. `/actuator/health/liveness` and `/readiness`, status only, no details).
 
 ---
 
-## 9. MCP server / forwarder observability gaps
+# Internal notes (not for sending)
 
-**Product:** GemFire MCP Server 1.0.0, telemetry forwarder 1.0.0. Enhancement requests.
+**Before sending**
+- **Retest the GemFire issues on 10.3.5**, the current release (17 Nov 2026; we tested 10.3.4). Its fix list doesn't mention any of ours, but Broadcom will ask. `GEMFIRE_IMAGE=gemfire/gemfire:10.3.5-jdk17` in `.env`, then `make stop && make start`.
+- **SGF-1:** check whether a Spring for GemFire newer than 2.0.1 exists and still does it. Our Artifactory token in `.env` has expired ("Token failed verification: expired"), so the version list couldn't be read on 2026-12-02. A fresh token is also needed for any clean Gradle build.
 
-1. **No metrics endpoint on either.** The MCP server JAR has Micrometer core but no Actuator or Prometheus registry. The forwarder reports itself only as a log line every minute (`plane=stats membersDiscovered=4 rolledShipped=1 liveShipped=863 bytesShipped=951297958 uploadFailures=0 millisSinceLastSuccessfulUpload=277 oldestUnshippedRolledAgeMillis=0`). We chart both by parsing logs in Loki, which works but is fragile. A `/metrics` endpoint would be better: requests, tool calls by name, store read latency, circuit-breaker state, forwarder ship counts.
-2. **The audit log has no MCP method or tool name.** Each line is an HTTP request (`"method":"POST","path":"/mcp","status":200,"durationMs":161`), so you can't tell `tools/list` from a `search_logs` call, or which tool was slow. Adding the JSON-RPC method and tool name would make the audit log answer "what did the AI do?".
-3. **With `GF_MCP_AUTH_FAILURE_LIMIT_ENABLED=false`, failed logins leave no audit line at all.** A request with a wrong password got a 401, and nothing appeared in `gf-mcp.audit`. The config comment explains that rejected logins are "audited by the failed-login throttle", so turning off the throttle also turns off the auditing. Auditing auth failures should be separate from rate-limiting them.
+**Checked and dropped**
+- **Old #8, "a server's `/metrics` needs the developer REST API":** working as intended according to the GemFire docs. The two side notes from it (the `301` from `/metrics` to `/metrics/`; the `member` label that changes on every restart) aren't worth a report on their own.
+- **Old #3** (now GF-5) was a question about whether the locator should wait forever. The docs describe that behaviour, so it's now a docs and logging request.
 
----
+**Renumbering:** GF-1 = old #2, GF-2 = #7, GF-3 and SGF-1 = #6 split, GF-4 = #13, GF-5 = #3, MCP-1 = #1, MCP-2 = #4, MCP-3 = #5, MCP-4 = #9.1, MCP-5 = #9.2, MCP-6 = #11.2. In the security file: SEC-1 = #10, SEC-2 = #9.3, SEC-3 = #11.1, SEC-4 = #12.
 
-## 10. Per-tool scopes don't hide log content
-
-**Product:** GemFire MCP Server 1.0.0, OAuth mode with `gf-mcp.auth.oauth.rbac.enabled=true` and `tool-scopes: {search_logs: gemfire:logs}`.
-
-**What we did:** a user without `gemfire:logs` (Keycloak group `viewers`) asked our MCP client about errors in the logs.
-
-**What happened:**
-- `search_logs` was refused, correctly: `Access denied: tool 'search_logs' requires scope 'gemfire:logs'.`
-- The model then called `assess_cluster_health` (needs only `gemfire:read`). Its `membership_events` check returned log-derived facts: members "forced out of the cluster by the coordinator" at exact times, "3 partition lines were logged", a quorum loss.
-
-**Why it matters:** an operator who gives a group "read, but not logs" will assume log content is off limits. It's off limits only through one tool. `get_membership_timeline` and `collect_member_departure_evidence` are also built from logs.
-
-**Suggestion:**
-- Document which tools read from the log source, or ship a default `tool-scopes` that puts all of them behind the logs scope.
-- Alternatively, let `assess_cluster_health` drop or redact log-based checks when the caller lacks the logs scope.
-
----
-
-## 11. Sessions aren't bound to a principal; no unauthenticated health endpoint
-
-**Product:** GemFire MCP Server 1.0.0, OAuth mode. Two enhancement requests.
-
-1. **Session binding.** We opened a Streamable HTTP session (`initialize`) with client A's token, then sent `tools/list` on that `Mcp-Session-Id` with client B's token. It succeeded (HTTP 200). Each request is still authenticated and scope-checked on its own token, so we saw no privilege escalation. But the MCP security best practices say servers should bind session IDs to user-specific information, so a stolen session ID can't be replayed under another identity's context. (Our own client relies on the current behaviour: it opens one session as itself and calls tools on behalf of each user. Binding would need a session per user.)
-2. **Health endpoint.** Every path except `/.well-known/oauth-protected-resource` requires authentication, `/actuator/health` included. A Docker or Kubernetes probe without credentials therefore produces an audited `auth_failure` on every probe (we saw one every 3 s, from 127.0.0.1). It also counts toward the 50-failures-per-5-minutes throttle for the probe's source address. We worked around it by probing the protected-resource metadata path. An explicit unauthenticated liveness/readiness endpoint would be cleaner.
-
-Related to #9.2: denied tool calls are the one audit event that does name the tool (`"outcome":"denied","tool":"search_logs","requiredScope":"gemfire:logs"`). Successful calls still don't.
-
----
-
-## 12. `gfsh run --file` prints the connect password in clear text
-
-**Product:** GemFire 10.3.4 gfsh. Bug.
-
-A script with `connect --locator=locator[10334] --user=cluster --password=cluster`, run with `gfsh run --file=init.gfsh`:
-- the progress line masks it: `1. Executing - connect --locator=locator[10334] --user=cluster --password=********`
-- the summary at the end doesn't: `Command-1 : connect --locator=locator[10334] --user=cluster --password=cluster`
-
-The summary goes to stdout, so it ends up in CI logs and container logs.
-
----
-
-## 13. Turning security off: the cluster configuration keeps the `security-manager`
-
-**Product:** GemFire 10.3.4 with cluster configuration (`enable-cluster-configuration=true` on the locator, `use-cluster-configuration=true` on servers). Question / docs.
-
-**What we did:**
-1. Ran the cluster with `security-manager=org.apache.geode.examples.security.ExampleSecurityManager` (plus `security.json` on the classpath) on every member.
-2. Stopped every member, then started them all again **without** any security properties and without `security.json`. The locator's `ConfigDiskDir` was kept.
-
-**What happened:**
-- The locator started unsecured (`/management/v1/ping` answered 200 without credentials).
-- Every server exited at startup:
-
-  ```
-  [info  ...] The security-manager configuration attribute can not be modified.
-  [error ...] org.apache.geode.security.AuthenticationFailedException: ExampleSecurityManager: unable to find json resource "security.json" as specified by [security-json].
-  [fatal ...] Server is shutting down due to an exception during startup
-  ```
-
-- Deleting `ConfigDiskDir_<locator>` (and recreating the regions) fixed it.
-
-**Questions:**
-- Is it intended that the cluster configuration keeps `security-manager` once the locator no longer has one? The result is an unsecured locator whose servers are told to be secured.
-- If it is, what's the supported way to remove security from a cluster without losing the rest of the cluster configuration? (`gfsh export/import cluster-configuration` with an edited `cluster.properties`?) The security docs could cover "disabling security".
-
----
-
-## Not Broadcom issues (for completeness)
-
+**Not Broadcom issues**
 - **SeaweedFS 4.01** stored AWS SDK `aws-chunked` uploads with their framing still attached, so the MCP server read them as "Not in GZIP format". Fixed in SeaweedFS 4.55.
 - **Our own setup:** a healthcheck that connected to the cache-server port and hung up made servers log an `EOFException` every 5 s (Claude found this, chunk 5). It was our probe, not a GemFire bug.
 - **Claude Code:** `--allowedTools` only pre-approves tools; it doesn't forbid the rest. For a blind test you also need `--disallowedTools`.

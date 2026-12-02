@@ -116,7 +116,7 @@ They complement each other. Dashboards are good at *noticing*; the AI over MCP i
 5. **The audit log has no tool name.** Every MCP call is `POST /mcp`, so you can see traffic and latency, but not *which* tool the AI called. In chunk 9 our own client can log that.
 6. **The forwarder only logs its stats once a minute**, so its panels use 2–5 minute windows and react slowly.
 
-Items 4, 5 and the metrics/bind-address findings are also in [issues-for-broadcom.md](issues-for-broadcom.md) (#7–#9).
+Item 5, the missing metrics endpoints and the bind-address log noise are in [issues-for-broadcom.md](issues-for-broadcom.md) (MCP-5, MCP-4, GF-2). Item 4 is a security finding, in [issues-for-broadcom-security.md](issues-for-broadcom-security.md) (SEC-2).
 
 ## Files
 
